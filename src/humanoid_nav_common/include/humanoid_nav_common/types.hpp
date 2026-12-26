@@ -57,7 +57,7 @@ struct HumanoidProfile {
   // below this bound in curves.
   double max_lateral_accel = 0.25;  // m/s^2
 
-  double k_linear = 0.5;            // 1/s, P gain for vx/vy
+  double k_linear = 1.2;            // 1/s, P gain for vx/vy
   double k_angular = 0.9;           // 1/s, P gain for wz
   double slow_heading = 0.7;        // rad, start slowing / exit turn-in-place
   double stop_heading = 1.2;        // rad, enter turn-in-place

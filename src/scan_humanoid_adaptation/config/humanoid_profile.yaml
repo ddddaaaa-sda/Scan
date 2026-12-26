@@ -19,7 +19,7 @@
       min_lookahead: 0.3
       max_lookahead: 0.9
       max_lateral_accel: 0.25
-      k_linear: 0.5
+      k_linear: 1.2
       k_angular: 0.9
       slow_heading: 0.7
       stop_heading: 1.2

@@ -303,6 +303,48 @@ int main() {
     CHECK(!validateProfile(bad).empty());
   }
 
+  // 19. Routine replan (same goal) must not reset progress/latch.
+  {
+    FollowerCore follower(profile);
+    auto path = straightPath(0.0, 2.0, 0.1);
+    follower.setPath(path, 0.0);
+    follower.setOdom(Pose2D{1.0, 0, 0}, 0.0);
+    auto o1 = follower.step(0.0);
+    CHECK(o1.target_index > 5);  // progress advanced past midpoint
+    follower.setPath(path, 0.05);  // replan, same goal
+    follower.setOdom(Pose2D{1.0, 0, 0}, 0.05);
+    auto o2 = follower.step(0.05);
+    CHECK(o2.target_index >= o1.target_index);
+    // New goal far away resets.
+    auto path2 = straightPath(0.0, 5.0, 0.1);
+    follower.setPath(path2, 0.1);
+    follower.setOdom(Pose2D{0.0, 0, 0}, 0.1);
+    auto o3 = follower.step(0.1);
+    CHECK(o3.target_index < o1.target_index);
+  }
+
+  // 20. Closed-loop straight run must not crawl at the end:
+  // 2 m path reaches goal tolerance well under the old ~13 s.
+  {
+    FollowerCore follower(profile);
+    auto path = straightPath(0.0, 2.0, 0.1);
+    Pose2D pose{0, 0, 0};
+    double t = 0.0;
+    bool reached = false;
+    for (int i = 0; i < 200; ++i) {
+      t = i * 0.05;
+      follower.setPath(path, t);
+      follower.setOdom(pose, t);
+      auto out = follower.step(t);
+      if (out.status == Status::kGoalReached) { reached = true; break; }
+      pose.x += out.cmd.vx * 0.05;
+      pose.y += out.cmd.vy * 0.05;
+      pose.yaw = normalizeAngle(pose.yaw + out.cmd.wz * 0.05);
+    }
+    CHECK(reached);
+    CHECK(t < 10.0);
+  }
+
   std::printf("checks=%d failures=%d\n", g_checks, g_failures);
 
   // Simple local timing (this machine only, NOT NX measurement).

@@ -16,11 +16,23 @@ bool FollowerCore::setPath(const std::vector<PathPoint>& path, double now) {
   for (const auto& p : path) {
     if (!isFinite(p)) return false;
   }
+  // Replanning republishes a similar path at a high rate. Resetting
+  // progress on every update would defeat the monotonic-progress
+  // protection against U-shaped shortcuts, so only reset state when
+  // the goal actually moved (new target), not on routine replans.
+  const bool same_goal =
+      !path_.empty() &&
+      std::sqrt(dist2(path.back().x, path.back().y, path_.back().x,
+                      path_.back().y)) <= profile_.goal_tolerance;
   path_ = path;
   path_time_ = now;
-  progress_index_ = 0;
-  goal_latched_ = false;
-  turning_in_place_ = false;
+  if (same_goal) {
+    if (progress_index_ >= path_.size()) progress_index_ = path_.size() - 1;
+  } else {
+    progress_index_ = 0;
+    goal_latched_ = false;
+    turning_in_place_ = false;
+  }
   return true;
 }
 
@@ -129,6 +141,7 @@ FollowerOutput FollowerCore::step(double now) {
   }
 
   Command cmd;
+  double curvature_speed_cap = 1e9;
   if (turning_in_place_) {
     cmd.wz = profile_.k_angular * heading;
     out.status = Status::kTurningInPlace;
@@ -137,9 +150,11 @@ FollowerOutput FollowerCore::step(double now) {
     if (std::abs(heading) > profile_.slow_heading) {
       speed_scale = std::max(0.0, std::cos(heading));
     }
-    // Slow down when approaching the goal.
-    const double approach =
-        std::min(1.0, out.distance_to_goal / profile_.lookahead_distance);
+    // Slow down when approaching the goal, but with a floor: the P
+    // term already shrinks with x_body, so a proportional approach
+    // factor would decay speed quadratically and crawl at the end.
+    const double approach = clampValue(
+        out.distance_to_goal / profile_.lookahead_distance, 0.5, 1.0);
     cmd.vx = profile_.k_linear * x_body * speed_scale * approach;
     cmd.vy = 0.5 * profile_.k_linear * y_body * speed_scale * approach;
     cmd.wz = profile_.k_angular * heading;
@@ -153,6 +168,7 @@ FollowerOutput FollowerCore::step(double now) {
       const double speed = std::hypot(cmd.vx, cmd.vy);
       const double cap = std::sqrt(profile_.max_lateral_accel /
                                    std::max(std::abs(out.curvature), 1e-9));
+      curvature_speed_cap = cap;
       if (speed > cap && speed > 1e-9) {
         cmd.vx *= cap / speed;
         cmd.vy *= cap / speed;
@@ -171,6 +187,16 @@ FollowerOutput FollowerCore::step(double now) {
     cmd.wz = prev_cmd_.wz + clampValue(cmd.wz - prev_cmd_.wz, -dw, dw);
   } else {
     cmd = prev_cmd_;
+  }
+  // Re-apply the curvature cap after slope limiting: acceleration
+  // limiting alone would let a previously fast command carry excess
+  // lateral acceleration into the curve for several cycles.
+  {
+    const double speed = std::hypot(cmd.vx, cmd.vy);
+    if (speed > curvature_speed_cap && speed > 1e-9) {
+      cmd.vx *= curvature_speed_cap / speed;
+      cmd.vy *= curvature_speed_cap / speed;
+    }
   }
   prev_cmd_ = cmd;
   out.cmd = cmd;
