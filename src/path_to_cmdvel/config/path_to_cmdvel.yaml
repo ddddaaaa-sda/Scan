@@ -1,0 +1,23 @@
+path_to_cmdvel_node:
+  ros__parameters:
+    # Topics (defaults match the SCAN-Planner-Pure-ROS2 deployment chain).
+    trajectory_topic: /visual_local_trajectory
+    odom_topic: /scan/Odometry
+    cmd_vel_topic: /cmd_vel
+    status_topic: /nav_guard/status
+    # Expected frame for trajectory and odom; empty string disables the check.
+    planning_frame: scan_map
+    control_rate_hz: 20.0
+
+    # Humanoid profile values live in
+    # scan_humanoid_adaptation/config/humanoid_profile.yaml and are loaded
+    # together with this file by the launch file.
+
+    # Safety supervisor thresholds.
+    supervisor:
+      odom_timeout: 0.5
+      path_timeout: 1.0
+      cmd_timeout: 0.5
+      spin_wz_threshold: 0.15
+      spin_angle_threshold: 12.566
+      spin_min_progress: 0.1

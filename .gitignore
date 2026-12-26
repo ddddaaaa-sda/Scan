@@ -1,15 +1,18 @@
+# colcon / ROS 2 build artifacts (historical copies in repo are pending cleanup)
 build/
 install/
 log/
 
-*/build/
-*/install/
-*/log/
-
+# Python
 __pycache__/
 *.pyc
-*.pyo
 
-.agents/
-.codex/
-.DS_Store
+# Compiled objects
+*.o
+*.a
+*.so
+
+# IDE / cache
+.vscode/
+.idea/
+.cache/

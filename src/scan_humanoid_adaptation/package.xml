@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>scan_humanoid_adaptation</name>
+  <version>0.1.0</version>
+  <description>Humanoid adaptation layer for SCAN-Planner-Pure-ROS2 output: trajectory feasibility guard and humanoid profile config. Consumes planner output only; does not modify the planner.</description>
+  <maintainer email="dev@example.com">Scan workspace contributors</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>humanoid_nav_common</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

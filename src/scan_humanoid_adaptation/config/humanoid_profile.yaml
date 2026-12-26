@@ -1,0 +1,28 @@
+# Humanoid profile for the SCAN-Planner-Pure-ROS2 adaptation layer.
+# Placeholder values: replace with measured robot limits before real-robot use.
+# Loaded by path_to_cmdvel launch together with its own node config.
+/**:
+  ros__parameters:
+    profile:
+      footprint_radius: 0.35
+      body_height: 1.6
+      max_vx_forward: 0.4
+      max_vx_backward: 0.15
+      max_vy: 0.2
+      max_wz: 0.4
+      max_accel: 0.4
+      max_ang_accel: 0.8
+      planning_horizon: 3.0
+      goal_tolerance: 0.25
+      lookahead_distance: 0.6
+      k_linear: 0.5
+      k_angular: 0.9
+      slow_heading: 0.7
+      stop_heading: 1.2
+      path_timeout: 2.0
+      odom_timeout: 2.0
+      max_first_point_distance: 1.0
+      max_point_distance: 5.0
+      max_segment_jump: 1.0
+      max_path_length_factor: 3.0
+      max_curvature: 2.5
