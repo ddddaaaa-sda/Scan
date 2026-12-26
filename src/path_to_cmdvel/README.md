@@ -3,7 +3,7 @@
 改进②：path_to_cmdvel 连接件的 C++ 自研简化版，替代实习期间的 Python follower
 （`src/scan_cmd_vel_follower/`，保留作旧版对照）。
 
-- `follower_core`：路径跟随核心。沿弧长前视插值、单调进度（U 形不抄近道）、
+- `follower_core`：路径跟随核心。速度缩放前视（L=clamp(v·T,min,max)）沿弧长插值、曲率限速（v²|κ|≤a_lat）、单调进度（U 形不抄近道）、
   双 P + 前进/侧移/后退不对称限幅、加速度斜率限制、大角度原地转向迟滞、
   到达锁存、path/odom 超时停车、NaN 整帧拒绝。不依赖 ROS。
 - `path_to_cmdvel_node`：ROS 2 节点。订阅 `/visual_local_trajectory`（nav_msgs/Path）

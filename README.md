@@ -35,7 +35,7 @@
 | 改进 | 包 | 内容 |
 |---|---|---|
 | ① SCAN-Planner-Pure-ROS2 人形适配 | `src/scan_humanoid_adaptation/` | 轨迹可行性检查层（飞远/跳变/NaN 硬拒绝，动力学超限给时间缩放）+ `config/humanoid_profile.yaml` 人形参数档案 |
-| ② path_to_cmdvel C++ 自研简化版 | `src/path_to_cmdvel/` | 前视选点、双 P、不对称限幅、加速度限制、超时停车；节点订阅轨迹/odom、发布 `/cmd_vel` 与状态 |
+| ② path_to_cmdvel C++ 自研简化版 | `src/path_to_cmdvel/` | 速度缩放前视、曲率限速、双 P、不对称限幅、加速度限制、超时停车；节点订阅轨迹/odom、发布 `/cmd_vel` 与状态 |
 | ③ 安全监督 | `src/nav_safety_supervisor/` | watchdog + 原地打转/卡死检测 + 故障锁存/人工复位，故障时覆盖零速 |
 
 ## 构建

@@ -250,6 +250,59 @@ int main() {
     CHECK(sup.evaluate(1.1).state == SupervisorState::kNormal);
   }
 
+  // 16. Velocity-scaled lookahead: at rest uses min, at speed grows.
+  {
+    HumanoidProfile pv = profile;
+    pv.lookahead_time = 3.0;  // make scaling visible at low P-gain speed
+    FollowerCore follower(pv);
+    auto path = straightPath(0.0, 5.0, 0.1);
+    follower.setPath(path, 0.0);
+    follower.setOdom(Pose2D{0, 0, 0}, 0.0);
+    auto out0 = follower.step(0.0);
+    CHECK(std::abs(out0.lookahead_used - profile.min_lookahead) < 1e-9);
+    // Drive several steps so prev_cmd speed builds up.
+    FollowerOutput out1;
+    for (int i = 1; i <= 40; ++i) {
+      follower.setPath(path, i * 0.05);
+      follower.setOdom(Pose2D{0, 0, 0}, i * 0.05);
+      out1 = follower.step(i * 0.05);
+    }
+    CHECK(out1.lookahead_used > profile.min_lookahead);
+    CHECK(out1.lookahead_used <= profile.max_lookahead + 1e-9);
+  }
+
+  // 17. Curvature regulation caps speed in a sharp curve.
+  {
+    HumanoidProfile p2 = profile;
+    p2.max_lateral_accel = 0.05;  // tight bound -> visible cap
+    FollowerCore follower(p2);
+    // Path bending left: points along a quarter circle radius 0.5 m.
+    std::vector<PathPoint> curve;
+    for (int i = 0; i <= 20; ++i) {
+      const double a = i * 0.05;  // rad
+      PathPoint pt; pt.x = 0.5 * std::sin(a); pt.y = 0.5 * (1 - std::cos(a)); curve.push_back(pt);
+    }
+    FollowerOutput out;
+    for (int i = 0; i <= 40; ++i) {
+      follower.setPath(curve, i * 0.05);
+      follower.setOdom(Pose2D{0, 0, 0}, i * 0.05);
+      out = follower.step(i * 0.05);
+    }
+    const double speed = std::hypot(out.cmd.vx, out.cmd.vy);
+    CHECK(std::abs(out.curvature) > 0.1);
+    // After accel limiting settles, lateral accel within bound + slack.
+    CHECK(speed * speed * std::abs(out.curvature) <=
+          p2.max_lateral_accel + 0.02);
+  }
+
+  // 18. Invalid lookahead profile rejected.
+  {
+    HumanoidProfile bad = profile;
+    bad.min_lookahead = 1.0;
+    bad.max_lookahead = 0.5;
+    CHECK(!validateProfile(bad).empty());
+  }
+
   std::printf("checks=%d failures=%d\n", g_checks, g_failures);
 
   // Simple local timing (this machine only, NOT NX measurement).

@@ -14,6 +14,8 @@ struct FollowerOutput {
   std::size_t target_index = 0;
   double heading_error = 0.0;     // rad
   double distance_to_goal = 0.0;  // m
+  double lookahead_used = 0.0;    // m, velocity-scaled lookahead applied
+  double curvature = 0.0;         // 1/m, pure-pursuit curvature to target
 };
 
 // Pure C++ path follower (no ROS). Time is injected by the caller in

@@ -46,7 +46,16 @@ struct HumanoidProfile {
 
   double planning_horizon = 3.0;    // m
   double goal_tolerance = 0.25;     // m
-  double lookahead_distance = 0.6;  // m, along-path arc length
+  double lookahead_distance = 0.6;  // m, nominal along-path arc length
+  // Velocity-scaled lookahead (RPP-style): L = clamp(v*lookahead_time,
+  // min_lookahead, max_lookahead). lookahead_distance stays the nominal
+  // value used for approach-to-goal scaling.
+  double lookahead_time = 1.5;      // s
+  double min_lookahead = 0.3;       // m
+  double max_lookahead = 0.9;       // m
+  // Curvature regulation: cap speed so lateral accel v^2*|kappa| stays
+  // below this bound in curves.
+  double max_lateral_accel = 0.25;  // m/s^2
 
   double k_linear = 0.5;            // 1/s, P gain for vx/vy
   double k_angular = 0.9;           // 1/s, P gain for wz

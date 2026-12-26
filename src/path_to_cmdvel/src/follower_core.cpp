@@ -86,8 +86,16 @@ FollowerOutput FollowerCore::step(double now) {
     ++progress_index_;
   }
 
+  // Velocity-scaled lookahead (RPP-style): look further at speed to
+  // avoid oscillation, closer when slow to avoid corner cutting.
+  const double current_speed = std::hypot(prev_cmd_.vx, prev_cmd_.vy);
+  const double lookahead = clampValue(current_speed * profile_.lookahead_time,
+                                      profile_.min_lookahead,
+                                      profile_.max_lookahead);
+  out.lookahead_used = lookahead;
+
   // Arc-length lookahead with segment interpolation.
-  double remaining = profile_.lookahead_distance;
+  double remaining = lookahead;
   double target_x = goal.x, target_y = goal.y;
   std::size_t target_index = path_.size() - 1;
   for (std::size_t i = progress_index_; i + 1 < path_.size(); ++i) {
@@ -135,6 +143,21 @@ FollowerOutput FollowerCore::step(double now) {
     cmd.vx = profile_.k_linear * x_body * speed_scale * approach;
     cmd.vy = 0.5 * profile_.k_linear * y_body * speed_scale * approach;
     cmd.wz = profile_.k_angular * heading;
+    // Curvature regulation: pure-pursuit curvature to the lookahead
+    // point kappa = 2*y/(x^2+y^2); cap translational speed so the
+    // lateral acceleration v^2*|kappa| stays within the humanoid
+    // bound instead of taking curves at full speed.
+    const double denom = x_body * x_body + y_body * y_body;
+    if (denom > 1e-9) {
+      out.curvature = 2.0 * y_body / denom;
+      const double speed = std::hypot(cmd.vx, cmd.vy);
+      const double cap = std::sqrt(profile_.max_lateral_accel /
+                                   std::max(std::abs(out.curvature), 1e-9));
+      if (speed > cap && speed > 1e-9) {
+        cmd.vx *= cap / speed;
+        cmd.vy *= cap / speed;
+      }
+    }
     out.status = Status::kOk;
   }
   cmd = clampCommand(cmd, profile_);

@@ -168,6 +168,10 @@ class PathToCmdvelNode : public rclcpp::Node {
     p.planning_horizon = get("planning_horizon", p.planning_horizon);
     p.goal_tolerance = get("goal_tolerance", p.goal_tolerance);
     p.lookahead_distance = get("lookahead_distance", p.lookahead_distance);
+    p.lookahead_time = get("lookahead_time", p.lookahead_time);
+    p.min_lookahead = get("min_lookahead", p.min_lookahead);
+    p.max_lookahead = get("max_lookahead", p.max_lookahead);
+    p.max_lateral_accel = get("max_lateral_accel", p.max_lateral_accel);
     p.k_linear = get("k_linear", p.k_linear);
     p.k_angular = get("k_angular", p.k_angular);
     p.slow_heading = get("slow_heading", p.slow_heading);
