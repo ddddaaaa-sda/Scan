@@ -16,6 +16,7 @@ find_package(rclcpp REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(tf2_ros REQUIRED)
 
 # Follower core library (no ROS dependency).
 add_library(path_to_cmdvel src/follower_core.cpp)
@@ -35,7 +36,8 @@ ament_target_dependencies(path_to_cmdvel_node
   rclcpp
   nav_msgs
   geometry_msgs
-  std_msgs)
+  std_msgs
+  tf2_ros)
 
 install(TARGETS path_to_cmdvel
   EXPORT export_path_to_cmdvel

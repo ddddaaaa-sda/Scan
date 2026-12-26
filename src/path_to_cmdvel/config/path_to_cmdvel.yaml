@@ -7,6 +7,10 @@ path_to_cmdvel_node:
     status_topic: /nav_guard/status
     # Expected frame for trajectory and odom; empty string disables the check.
     planning_frame: scan_map
+    # Transform trajectory/odom from their own frame into planning_frame
+    # via TF2; lookup failure drops the message instead of guessing.
+    use_tf: true
+    tf_timeout_sec: 0.1
     control_rate_hz: 20.0
 
     # Humanoid profile values live in

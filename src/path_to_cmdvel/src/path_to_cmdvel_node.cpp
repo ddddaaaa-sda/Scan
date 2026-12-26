@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 
+#include "geometry_msgs/msg/transform_stamped.hpp"
 #include "geometry_msgs/msg/twist.hpp"
 #include "path_to_cmdvel/follower_core.hpp"
 #include "humanoid_nav_common/profile_validation.hpp"
@@ -35,6 +36,9 @@
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/string.hpp"
+#include "tf2/exceptions.h"
+#include "tf2_ros/buffer.h"
+#include "tf2_ros/transform_listener.h"
 
 namespace hng = humanoid_nav_guard;
 
@@ -84,6 +88,11 @@ class PathToCmdvelNode : public rclcpp::Node {
         declare_parameter<std::string>("status_topic", "/nav_guard/status");
     planning_frame_ =
         declare_parameter<std::string>("planning_frame", "scan_map");
+    // TF2: trajectory/odom arriving in another frame are transformed
+    // into planning_frame instead of dropped. Lookup failure drops the
+    // message (fail-safe: never guess coordinates).
+    use_tf_ = declare_parameter<bool>("use_tf", true);
+    tf_timeout_sec_ = declare_parameter<double>("tf_timeout_sec", 0.1);
     const double control_rate_hz =
         declare_parameter<double>("control_rate_hz", 20.0);
     if (!(control_rate_hz > 0.0)) {
@@ -97,6 +106,10 @@ class PathToCmdvelNode : public rclcpp::Node {
         RCLCPP_FATAL(get_logger(), "invalid profile: %s", e.c_str());
       }
       throw std::runtime_error("invalid HumanoidProfile parameters");
+    }
+    if (use_tf_) {
+      tf_buffer_ = std::make_unique<tf2_ros::Buffer>(get_clock());
+      tf_listener_ = std::make_unique<tf2_ros::TransformListener>(*tf_buffer_);
     }
     guard_ = std::make_unique<hng::TrajectoryGuard>(profile);
     follower_ = std::make_unique<hng::FollowerCore>(profile);
@@ -188,24 +201,62 @@ class PathToCmdvelNode : public rclcpp::Node {
     return p;
   }
 
-  bool frameOk(const std::string& frame_id, const char* what) {
+  // Resolve transform planning_frame <- frame_id. Returns true with
+  // identity when no transform is needed (same/empty frame, or TF
+  // disabled and frames match); false when the message must drop.
+  bool lookupToPlanning(const std::string& frame_id,
+                        const rclcpp::Time& stamp, const char* what,
+                        geometry_msgs::msg::TransformStamped& out) {
+    out = geometry_msgs::msg::TransformStamped{};
+    out.transform.rotation.w = 1.0;
     if (planning_frame_.empty() || frame_id.empty() ||
         frame_id == planning_frame_) {
       return true;
     }
-    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
-                         "%s frame '%s' != planning_frame '%s', dropping",
-                         what, frame_id.c_str(), planning_frame_.c_str());
-    return false;
+    if (!use_tf_ || !tf_buffer_) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
+                           "%s frame '%s' != planning_frame '%s' and TF "
+                           "disabled, dropping",
+                           what, frame_id.c_str(), planning_frame_.c_str());
+      return false;
+    }
+    try {
+      out = tf_buffer_->lookupTransform(
+          planning_frame_, frame_id, stamp,
+          rclcpp::Duration::from_seconds(tf_timeout_sec_));
+      return true;
+    } catch (const tf2::TransformException& e) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
+                           "%s TF %s->%s failed: %s, dropping", what,
+                           frame_id.c_str(), planning_frame_.c_str(), e.what());
+      return false;
+    }
+  }
+
+  static hng::Pose2D applyTransform(
+      const geometry_msgs::msg::TransformStamped& tf, const hng::Pose2D& p) {
+    const auto& q = tf.transform.rotation;
+    const double yaw = yawFromQuaternion(q.x, q.y, q.z, q.w);
+    const double c = std::cos(yaw), s = std::sin(yaw);
+    hng::Pose2D out;
+    out.x = c * p.x - s * p.y + tf.transform.translation.x;
+    out.y = s * p.x + c * p.y + tf.transform.translation.y;
+    out.yaw = hng::normalizeAngle(p.yaw + yaw);
+    return out;
   }
 
   void onOdom(const nav_msgs::msg::Odometry::SharedPtr msg) {
-    if (!frameOk(msg->header.frame_id, "odom")) return;
-    hng::Pose2D pose;
-    pose.x = msg->pose.pose.position.x;
-    pose.y = msg->pose.pose.position.y;
+    geometry_msgs::msg::TransformStamped tf;
+    if (!lookupToPlanning(msg->header.frame_id,
+                          rclcpp::Time(msg->header.stamp), "odom", tf)) {
+      return;
+    }
+    hng::Pose2D raw;
+    raw.x = msg->pose.pose.position.x;
+    raw.y = msg->pose.pose.position.y;
     const auto& q = msg->pose.pose.orientation;
-    pose.yaw = yawFromQuaternion(q.x, q.y, q.z, q.w);
+    raw.yaw = yawFromQuaternion(q.x, q.y, q.z, q.w);
+    const hng::Pose2D pose = applyTransform(tf, raw);
     if (!hng::isFinite(pose)) {
       RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
                            "non-finite odom pose, dropping");
@@ -218,7 +269,11 @@ class PathToCmdvelNode : public rclcpp::Node {
   }
 
   void onPath(const nav_msgs::msg::Path::SharedPtr msg) {
-    if (!frameOk(msg->header.frame_id, "trajectory")) return;
+    geometry_msgs::msg::TransformStamped tf;
+    if (!lookupToPlanning(msg->header.frame_id,
+                          rclcpp::Time(msg->header.stamp), "trajectory", tf)) {
+      return;
+    }
     if (!pose_) {
       RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
                            "trajectory received before any odom, dropping");
@@ -227,9 +282,13 @@ class PathToCmdvelNode : public rclcpp::Node {
     std::vector<hng::PathPoint> path;
     path.reserve(msg->poses.size());
     for (const auto& stamped : msg->poses) {
+      hng::Pose2D raw;
+      raw.x = stamped.pose.position.x;
+      raw.y = stamped.pose.position.y;
+      const hng::Pose2D p = applyTransform(tf, raw);
       hng::PathPoint point;
-      point.x = stamped.pose.position.x;
-      point.y = stamped.pose.position.y;
+      point.x = p.x;
+      point.y = p.y;
       path.push_back(point);
     }
     const hng::GuardResult result = guard_->check(path, *pose_);
@@ -290,6 +349,10 @@ class PathToCmdvelNode : public rclcpp::Node {
   std::string cmd_vel_topic_;
   std::string status_topic_;
   std::string planning_frame_;
+  bool use_tf_ = true;
+  double tf_timeout_sec_ = 0.1;
+  std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::unique_ptr<tf2_ros::TransformListener> tf_listener_;
   std::string last_guard_reason_;
 
   std::unique_ptr<hng::TrajectoryGuard> guard_;
