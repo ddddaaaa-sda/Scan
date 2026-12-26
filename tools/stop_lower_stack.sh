@@ -3,6 +3,12 @@ set -euo pipefail
 
 RUN_DIR="${ATOM_RUN_DIR:-/tmp/atom_lower_stack}"
 
+# Must match start_*_stack.sh DDS settings, otherwise the zero-velocity
+# / trigger messages below go to domain 0 and never reach the robot.
+export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-1}"
+export ROS_LOCALHOST_ONLY="${ROS_LOCALHOST_ONLY:-0}"
+export RMW_IMPLEMENTATION="${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}"
+
 set +u
 source /opt/ros/humble/setup.bash
 if [[ -f "$HOME/atom01_deploy/install/setup.bash" ]]; then

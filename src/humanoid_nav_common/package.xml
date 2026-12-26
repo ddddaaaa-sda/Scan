@@ -4,7 +4,7 @@
   <name>humanoid_nav_common</name>
   <version>0.1.0</version>
   <description>Shared types, humanoid profile and profile validation for the humanoid navigation packages (no ROS dependency in the core headers).</description>
-  <maintainer email="dev@example.com">Scan workspace contributors</maintainer>
+  <maintainer email="192773433+ddddaaaa-sda@users.noreply.github.com">Scan workspace contributors</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

@@ -4,7 +4,7 @@
   <name>nav_safety_supervisor</name>
   <version>0.1.0</version>
   <description>Safety supervisor for humanoid navigation: topic freshness watchdog, spinning/stuck detection, fault latch with manual reset.</description>
-  <maintainer email="dev@example.com">Scan workspace contributors</maintainer>
+  <maintainer email="192773433+ddddaaaa-sda@users.noreply.github.com">Scan workspace contributors</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

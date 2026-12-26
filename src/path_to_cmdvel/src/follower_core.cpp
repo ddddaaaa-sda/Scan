@@ -36,6 +36,10 @@ bool FollowerCore::setPath(const std::vector<PathPoint>& path, double now) {
   return true;
 }
 
+void FollowerCore::setTimeScale(double time_scale) {
+  time_scale_ = (std::isfinite(time_scale) && time_scale > 1.0) ? time_scale : 1.0;
+}
+
 bool FollowerCore::setOdom(const Pose2D& pose, double now) {
   if (!isFinite(pose)) return false;
   odom_ = pose;
@@ -53,6 +57,7 @@ void FollowerCore::reset() {
   prev_cmd_ = Command{};
   goal_latched_ = false;
   turning_in_place_ = false;
+  time_scale_ = 1.0;
 }
 
 FollowerOutput FollowerCore::step(double now) {
@@ -81,10 +86,38 @@ FollowerOutput FollowerCore::step(double now) {
   const PathPoint& goal = path_.back();
   out.distance_to_goal = std::sqrt(dist2(goal.x, goal.y, pose.x, pose.y));
 
-  if (goal_latched_ || out.distance_to_goal <= profile_.goal_tolerance) {
-    goal_latched_ = true;
+  if (goal_latched_) {
     out.target_index = path_.size() - 1;
     return stop(Status::kGoalReached);
+  }
+  if (out.distance_to_goal <= profile_.goal_tolerance) {
+    // Final heading alignment: face along the last path segment
+    // before latching goal-reached.
+    double goal_heading = pose.yaw;
+    if (path_.size() >= 2) {
+      const PathPoint& a = path_[path_.size() - 2];
+      goal_heading = std::atan2(goal.y - a.y, goal.x - a.x);
+    }
+    const double err = normalizeAngle(goal_heading - pose.yaw);
+    out.heading_error = err;
+    out.target_index = path_.size() - 1;
+    if (std::abs(err) <= profile_.goal_heading_tolerance) {
+      goal_latched_ = true;
+      return stop(Status::kGoalReached);
+    }
+    Command cmd;
+    cmd.wz = clampValue(profile_.k_angular * err, -profile_.max_wz,
+                        profile_.max_wz);
+    if (dt > 0.0) {
+      const double dw = profile_.max_ang_accel * dt;
+      cmd.wz = prev_cmd_.wz + clampValue(cmd.wz - prev_cmd_.wz, -dw, dw);
+    } else {
+      cmd.wz = prev_cmd_.wz;
+    }
+    prev_cmd_ = cmd;
+    out.cmd = cmd;
+    out.status = Status::kAligningHeading;
+    return out;
   }
 
   // Monotonic progress: only advance while the next point is closer.
@@ -177,6 +210,11 @@ FollowerOutput FollowerCore::step(double now) {
     out.status = Status::kOk;
   }
   cmd = clampCommand(cmd, profile_);
+  if (time_scale_ > 1.0) {
+    cmd.vx /= time_scale_;
+    cmd.vy /= time_scale_;
+    cmd.wz /= time_scale_;
+  }
 
   // Acceleration (slope) limiting.
   if (dt > 0.0) {

@@ -345,6 +345,36 @@ int main() {
     CHECK(t < 10.0);
   }
 
+  // 21. Time scale divides commands.
+  {
+    FollowerCore a(profile), b(profile);
+    auto path = straightPath(0.0, 5.0, 0.1);
+    a.setPath(path, 0.0); a.setOdom(Pose2D{0,0,0}, 0.0);
+    b.setPath(path, 0.0); b.setOdom(Pose2D{0,0,0}, 0.0);
+    b.setTimeScale(2.0);
+    FollowerOutput oa, ob;
+    for (int i = 0; i < 40; ++i) {
+      a.setPath(path, i*0.05); a.setOdom(Pose2D{0,0,0}, i*0.05); oa = a.step(i*0.05);
+      b.setPath(path, i*0.05); b.setOdom(Pose2D{0,0,0}, i*0.05); ob = b.step(i*0.05);
+    }
+    CHECK(ob.cmd.vx < oa.cmd.vx * 0.75);
+    CHECK(ob.cmd.vx > 0.0);
+  }
+
+  // 22. Final heading alignment before goal latch.
+  {
+    FollowerCore follower(profile);
+    auto path = straightPath(0.0, 1.0, 0.1);  // goal heading = +x
+    follower.setPath(path, 0.0);
+    follower.setOdom(Pose2D{0.9, 0, 1.57}, 0.0);  // at goal, facing +y
+    auto o1 = follower.step(0.0);
+    CHECK(o1.status == Status::kAligningHeading);
+    CHECK(o1.cmd.wz < 0.0);  // turn clockwise toward +x
+    follower.setOdom(Pose2D{0.9, 0, 0.05}, 0.05);
+    auto o2 = follower.step(0.05);
+    CHECK(o2.status == Status::kGoalReached);
+  }
+
   std::printf("checks=%d failures=%d\n", g_checks, g_failures);
 
   // Simple local timing (this machine only, NOT NX measurement).

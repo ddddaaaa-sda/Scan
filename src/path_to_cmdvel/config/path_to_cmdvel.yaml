@@ -23,5 +23,5 @@ path_to_cmdvel_node:
       path_timeout: 1.0
       cmd_timeout: 0.5
       spin_wz_threshold: 0.15
-      spin_angle_threshold: 12.566
+      spin_angle_threshold: 6.283
       spin_min_progress: 0.1

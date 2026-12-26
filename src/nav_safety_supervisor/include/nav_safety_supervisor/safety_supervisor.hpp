@@ -38,7 +38,7 @@ struct SupervisorConfig {
 
   // Spinning / stuck detection.
   double spin_wz_threshold = 0.15;       // rad/s
-  double spin_angle_threshold = 12.566;  // rad of commanded rotation (~2 turns)
+  double spin_angle_threshold = 6.283;  // rad of commanded rotation (~1 turn)
   double spin_min_progress = 0.1;        // m of pose displacement that resets it
 };
 

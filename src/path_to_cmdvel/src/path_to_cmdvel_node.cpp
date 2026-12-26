@@ -56,6 +56,7 @@ const char* statusName(hng::Status s) {
     case hng::Status::kInvalidProfile: return "invalid_profile";
     case hng::Status::kTrajectoryRejected: return "trajectory_rejected";
     case hng::Status::kTurningInPlace: return "turning_in_place";
+    case hng::Status::kAligningHeading: return "aligning_heading";
   }
   return "unknown";
 }
@@ -124,7 +125,7 @@ class PathToCmdvelNode : public rclcpp::Node {
     sup_cfg.spin_wz_threshold =
         declare_parameter<double>("supervisor.spin_wz_threshold", 0.15);
     sup_cfg.spin_angle_threshold =
-        declare_parameter<double>("supervisor.spin_angle_threshold", 12.566);
+        declare_parameter<double>("supervisor.spin_angle_threshold", 6.283);
     sup_cfg.spin_min_progress =
         declare_parameter<double>("supervisor.spin_min_progress", 0.1);
     supervisor_ =
@@ -180,6 +181,8 @@ class PathToCmdvelNode : public rclcpp::Node {
     p.max_ang_accel = get("max_ang_accel", p.max_ang_accel);
     p.planning_horizon = get("planning_horizon", p.planning_horizon);
     p.goal_tolerance = get("goal_tolerance", p.goal_tolerance);
+    p.goal_heading_tolerance =
+        get("goal_heading_tolerance", p.goal_heading_tolerance);
     p.lookahead_distance = get("lookahead_distance", p.lookahead_distance);
     p.lookahead_time = get("lookahead_time", p.lookahead_time);
     p.min_lookahead = get("min_lookahead", p.min_lookahead);
@@ -298,11 +301,12 @@ class PathToCmdvelNode : public rclcpp::Node {
                            "trajectory rejected: %s", result.reason.c_str());
       return;
     }
+    follower_->setTimeScale(result.time_scale);
     if (result.time_scale > 1.0) {
       RCLCPP_WARN_THROTTLE(
           get_logger(), *get_clock(), 2000,
-          "trajectory dynamics exceed humanoid limits, time_scale=%.2f "
-          "(follower limits still apply)",
+          "trajectory dynamics exceed humanoid limits, executing at "
+          "time_scale=%.2f",
           result.time_scale);
     }
     last_guard_reason_.clear();

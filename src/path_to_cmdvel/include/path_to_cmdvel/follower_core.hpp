@@ -29,7 +29,10 @@ class FollowerCore {
   // Returns false and keeps the previous path if the new one is invalid.
   bool setPath(const std::vector<PathPoint>& path, double now);
   bool setOdom(const Pose2D& pose, double now);
-
+  // Guard time-stretch factor (>=1): commands are scaled down by it so
+  // a trajectory whose timing exceeds humanoid dynamics is executed
+  // slower instead of rejected outright.
+  void setTimeScale(double time_scale);
   FollowerOutput step(double now);
   void reset();
 
@@ -44,6 +47,7 @@ class FollowerCore {
   Command prev_cmd_;
   bool goal_latched_ = false;
   bool turning_in_place_ = false;
+  double time_scale_ = 1.0;
 };
 
 }  // namespace humanoid_nav_guard

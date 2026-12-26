@@ -46,6 +46,7 @@ struct HumanoidProfile {
 
   double planning_horizon = 3.0;    // m
   double goal_tolerance = 0.25;     // m
+  double goal_heading_tolerance = 0.15;  // rad, final heading alignment
   double lookahead_distance = 0.6;  // m, nominal along-path arc length
   // Velocity-scaled lookahead (RPP-style): L = clamp(v*lookahead_time,
   // min_lookahead, max_lookahead). lookahead_distance stays the nominal
@@ -84,6 +85,7 @@ enum class Status {
   kInvalidProfile,
   kTrajectoryRejected,
   kTurningInPlace,
+  kAligningHeading,
 };
 
 inline bool isFinite(const Pose2D& p) {

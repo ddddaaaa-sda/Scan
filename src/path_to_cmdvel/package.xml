@@ -4,7 +4,7 @@
   <name>path_to_cmdvel</name>
   <version>0.1.0</version>
   <description>Self-written C++ path-to-velocity connector: follower core plus ROS 2 node wiring trajectory guard, follower and safety supervisor between SCAN-Planner output and /cmd_vel.</description>
-  <maintainer email="dev@example.com">Scan workspace contributors</maintainer>
+  <maintainer email="192773433+ddddaaaa-sda@users.noreply.github.com">Scan workspace contributors</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

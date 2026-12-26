@@ -14,6 +14,7 @@
       max_ang_accel: 0.8
       planning_horizon: 3.0
       goal_tolerance: 0.25
+      goal_heading_tolerance: 0.15
       lookahead_distance: 0.6
       lookahead_time: 1.5
       min_lookahead: 0.3

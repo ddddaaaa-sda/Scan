@@ -23,6 +23,7 @@ std::vector<std::string> validateProfile(const HumanoidProfile& p) {
   checkPositive(errors, "max_ang_accel", p.max_ang_accel);
   checkPositive(errors, "planning_horizon", p.planning_horizon);
   checkPositive(errors, "goal_tolerance", p.goal_tolerance);
+  checkPositive(errors, "goal_heading_tolerance", p.goal_heading_tolerance);
   checkPositive(errors, "lookahead_distance", p.lookahead_distance);
   checkPositive(errors, "lookahead_time", p.lookahead_time);
   checkPositive(errors, "min_lookahead", p.min_lookahead);
@@ -51,6 +52,9 @@ std::vector<std::string> validateProfile(const HumanoidProfile& p) {
   }
   if (p.min_lookahead > p.max_lookahead) {
     errors.push_back("require min_lookahead <= max_lookahead");
+  }
+  if (p.lookahead_distance < p.footprint_radius) {
+    errors.push_back("lookahead_distance should be >= footprint_radius");
   }
   if (p.max_lookahead > p.planning_horizon) {
     errors.push_back("max_lookahead should be <= planning_horizon");
